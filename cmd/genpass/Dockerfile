@@ -1,4 +1,4 @@
-FROM ghcr.io/greboid/dockerfiles/golang:latest as builder
+FROM golang:1.27.4 AS builder
 
 WORKDIR /app
 COPY . /app
@@ -6,7 +6,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -gcflags=./dontoptimizeme=-N -ld
     find /app -exec touch --date=@0 {} \;
 RUN mkdir /data
 
-FROM gcr.io/distroless/static@sha256:07869abb445859465749913267a8c7b3b02dc4236fbc896e29ae859e4b360851
+FROM ghcr.io/greboid/dockerbase/nonroot:1.20261204.0
 
 COPY --from=builder --chown=65532:65532 /data /data
 
