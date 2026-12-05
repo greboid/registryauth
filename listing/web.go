@@ -3,18 +3,18 @@ package listing
 import (
 	"fmt"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
-	log "github.com/sirupsen/logrus"
 )
 
 func (s *Lister) addRoutes(router *mux.Router) {
 	if *ShowListings {
-		log.Infof("Enabling listings")
+		slog.Info("Enabling listings")
 		s.getTemplates()
 		router.Path("/").HandlerFunc(s.page(s.ListingIndex))
 		router.Path("/css").HandlerFunc(s.CSS)
@@ -22,12 +22,12 @@ func (s *Lister) addRoutes(router *mux.Router) {
 		router.PathPrefix("/").HandlerFunc(s.page(s.RepositoryDetails)).Methods(http.MethodGet, http.MethodHead)
 		s.start()
 	} else if *ShowIndex {
-		log.Infof("Showing index only")
+		slog.Info("Showing index only")
 		s.getTemplates()
 		router.Path("/").HandlerFunc(s.page(s.Index))
 		router.Path("/css").HandlerFunc(s.CSS)
 	} else {
-		log.Infof("Not showing index or listings")
+		slog.Info("Not showing index or listings")
 		router.Path("/").HandlerFunc(s.OK)
 	}
 }
@@ -104,7 +104,7 @@ func (s *Lister) unavailable(writer http.ResponseWriter, req *http.Request) {
 		Session: s.session(req),
 	})
 	if err != nil {
-		log.Printf("Unable to output template: %s", err)
+		slog.Error("Unable to output template", "error", err)
 	}
 }
 
@@ -131,7 +131,7 @@ func (s *Lister) RepositoryDetails(writer http.ResponseWriter, req *http.Request
 		Session:    session,
 	})
 	if err != nil {
-		log.Printf("Unable to output template: %s", err)
+		slog.Error("Unable to output template", "error", err)
 	}
 }
 
@@ -149,7 +149,7 @@ func (s *Lister) ListingIndex(writer http.ResponseWriter, req *http.Request) {
 		Session:      session,
 	})
 	if err != nil {
-		log.Printf("Unable to output template: %s", err)
+		slog.Error("Unable to output template", "error", err)
 		writer.WriteHeader(http.StatusInternalServerError)
 		return
 	}

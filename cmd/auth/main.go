@@ -1,16 +1,19 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"log/slog"
+	"os"
 	"path/filepath"
 
 	"github.com/csmith/envflag/v2"
+	"github.com/csmith/slogflags"
 	"github.com/gorilla/mux"
 	"github.com/greboid/registryauth/auth"
 	"github.com/greboid/registryauth/certs"
 	"github.com/greboid/registryauth/listing"
 	"github.com/greboid/registryauth/login"
-	log "github.com/sirupsen/logrus"
 )
 
 var (
@@ -21,11 +24,12 @@ var (
 
 func main() {
 	envflag.Parse()
+	logger := slogflags.Logger(slogflags.WithSetDefault(true))
 	certPath, keyPath = certs.GetCertPaths(*dataDirectory)
-	auth.InitFormatter()
 	users, err := auth.ParseUsers(*auth.UserInput)
 	if err != nil {
-		log.Fatalf("Unable to parse users: %s", err)
+		slog.Error("Unable to parse users", "error", err)
+		os.Exit(1)
 	}
 	authServer := &auth.Server{
 		Users:          users,
@@ -36,12 +40,13 @@ func main() {
 		CertPath:       certPath,
 		KeyPath:        keyPath,
 		Port:           *auth.ServerPort,
-		Debug:          *auth.Debug,
+		Debug:          logger.Enabled(context.Background(), slog.LevelDebug),
 		Router:         mux.NewRouter(),
 	}
 	err = authServer.Initialise()
 	if err != nil {
-		log.Fatalf("Unable to %s", err.Error())
+		slog.Error("Unable to initialise server", "error", err)
+		os.Exit(1)
 	}
 	authenticator, err := login.New(login.Config{
 		Issuer:       *login.Issuer,
@@ -52,7 +57,8 @@ func main() {
 		RequireLogin: *login.RequireLogin,
 	})
 	if err != nil {
-		log.Fatalf("Unable to configure login: %s", err)
+		slog.Error("Unable to configure login", "error", err)
+		os.Exit(1)
 	}
 	lister := listing.NewLister(authServer.PublicPrefixes, authServer.GetFullAccessToken)
 	if authenticator != nil {
@@ -61,11 +67,11 @@ func main() {
 		lister.Login = authenticator
 	}
 	lister.Initialise(authServer.Router)
-	log.Infof("Server started")
+	slog.Info("Server started")
 	err = authServer.StartAndWait()
 	if err != nil {
-		log.Infof("Server ended: %s", err)
+		slog.Error("Server ended", "error", err)
 	} else {
-		log.Infof("server ended")
+		slog.Info("Server ended")
 	}
 }

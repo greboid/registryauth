@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 	"github.com/docker/libtrust"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
-	log "github.com/sirupsen/logrus"
 )
 
 // ClaimSetBodge v2 distribution doesn't support an array for distribution (v3 does)
@@ -41,10 +41,9 @@ func CreateToken(publicKey libtrust.PublicKey, privateKey libtrust.PrivateKey, i
 		Access:     request.ApprovedScope,
 	}
 
-	log.Debugf("Creating token for user: %s, audience: %s, approved scopes: %d", request.User, request.Service, len(request.ApprovedScope))
+	slog.Debug("Creating token", "user", request.User, "audience", request.Service, "approvedScopes", len(request.ApprovedScope))
 	for i, scope := range request.ApprovedScope {
-		log.Debugf("  Scope %d - Type: %s, Name: %s, Class: %s, Actions: %v",
-			i+1, scope.Type, scope.Name, scope.Class, scope.Actions)
+		slog.Debug("Token scope", "index", i+1, "type", scope.Type, "name", scope.Name, "class", scope.Class, "actions", scope.Actions)
 	}
 
 	// Create a signer using the private key

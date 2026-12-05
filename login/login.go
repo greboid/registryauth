@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -20,7 +21,6 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/gorilla/mux"
-	log "github.com/sirupsen/logrus"
 	"golang.org/x/oauth2"
 )
 
@@ -108,7 +108,7 @@ func New(config Config) (*Authenticator, error) {
 	go func() {
 		_, _, err := authenticator.discover()
 		if err != nil {
-			log.Warnf("Unable to reach OIDC provider, will retry on login: %s", err)
+			slog.Warn("Unable to reach OIDC provider, will retry on login", "error", err)
 		}
 	}()
 	return authenticator, nil
@@ -170,7 +170,7 @@ func (a *Authenticator) discover() (*oauth2.Config, *oidc.IDTokenVerifier, error
 func (a *Authenticator) HandleLogin(writer http.ResponseWriter, request *http.Request) {
 	oauthConfig, _, err := a.discover()
 	if err != nil {
-		log.Errorf("Unable to reach OIDC provider: %s", err)
+		slog.Error("Unable to reach OIDC provider", "error", err)
 		http.Error(writer, "Login provider unavailable", http.StatusBadGateway)
 		return
 	}
@@ -198,18 +198,18 @@ func (a *Authenticator) HandleCallback(writer http.ResponseWriter, request *http
 		return
 	}
 	if providerError := query.Get("error"); providerError != "" {
-		log.Infof("OIDC provider rejected login: %s", providerError)
+		slog.Info("OIDC provider rejected login", "error", providerError)
 		http.Error(writer, "Login rejected by the provider", http.StatusForbidden)
 		return
 	}
 	user, groups, err := a.authenticate(request.Context(), query.Get("code"), state)
 	if err != nil {
-		log.Errorf("Login failed: %s", err)
+		slog.Error("Login failed", "error", err)
 		http.Error(writer, "Login failed", http.StatusBadGateway)
 		return
 	}
 	if !slices.Contains(groups, a.config.Group) {
-		log.Infof("Login refused: user is not in the required group: %s", user)
+		slog.Info("Login refused: user is not in the required group", "user", user)
 		http.Error(writer, "You are not permitted to log in", http.StatusForbidden)
 		return
 	}

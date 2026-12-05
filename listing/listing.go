@@ -4,6 +4,7 @@ import (
 	"embed"
 	"flag"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -11,7 +12,6 @@ import (
 	"github.com/distribution/distribution/v3/registry/auth/token"
 	"github.com/gorilla/mux"
 	"github.com/greboid/registryauth/auth"
-	log "github.com/sirupsen/logrus"
 )
 
 var (
@@ -105,15 +105,15 @@ func (s *Lister) Initialise(router *mux.Router) {
 
 func (s *Lister) start() {
 	go func() {
-		log.Infof("Refreshing repositories")
+		slog.Info("Refreshing repositories")
 		s.storeSnapshot(s.getRepositories())
-		log.Infof("Repository list refreshed")
+		slog.Info("Repository list refreshed")
 		ticker := time.NewTicker(*RefreshInterval)
 		defer ticker.Stop()
 		for range ticker.C {
-			log.Infof("Refreshing repositories")
+			slog.Debug("Refreshing repositories")
 			s.storeSnapshot(s.getRepositories())
-			log.Infof("Repository list refreshed")
+			slog.Debug("Repository list refreshed")
 		}
 	}()
 }
@@ -121,7 +121,7 @@ func (s *Lister) start() {
 func (s *Lister) getRepositories() *RepositoryList {
 	repositoryNames, err := s.getRepositoryNames()
 	if err != nil {
-		log.Printf("Error: %s", err)
+		slog.Error("Unable to get repository names", "error", err)
 		return nil
 	}
 	repositoryList := &RepositoryList{}
@@ -130,7 +130,7 @@ func (s *Lister) getRepositories() *RepositoryList {
 		if err == nil {
 			repositoryList.Repositories = append(repositoryList.Repositories, repoInfo)
 		} else {
-			log.Infof("Unable to update repository list: %s", err.Error())
+			slog.Warn("Unable to get repository info", "repository", repositoryNames[index], "error", err)
 		}
 	}
 	return repositoryList
@@ -156,7 +156,7 @@ func (s *Lister) getTaggedRepository(repository *DistributionRepository) (*Repos
 	for index := range repository.Tags {
 		manifest, err := getRepositoryManifest(repository.Name, repository.Tags[index], s.TokenProvider)
 		if err != nil {
-			log.Printf("Unable to get manifest for tag: %s", err.Error())
+			slog.Warn("Unable to get manifest for tag", "repository", repository.Name, "tag", repository.Tags[index], "error", err)
 			repo.Tags = append(repo.Tags, Tag{
 				Name: repository.Tags[index],
 				SHA:  "error",

@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,7 +14,7 @@ import (
 func main() {
 	state, err := term.GetState(syscall.Stdin)
 	if err != nil {
-		log.Printf("Unable to get terminal state: %s", err)
+		slog.Error("Unable to get terminal state", "error", err)
 	}
 	signalChan := make(chan os.Signal, 1)
 	signal.Notify(signalChan, os.Interrupt)
@@ -22,17 +22,19 @@ func main() {
 		signal.Stop(signalChan)
 		err = term.Restore(syscall.Stdin, state)
 		if err != nil {
-			log.Printf("Unable to restore terminal state: %s", err)
+			slog.Error("Unable to restore terminal state", "error", err)
 		}
 	}()
 	fmt.Print("Enter Password: ")
 	bytePassword, err := term.ReadPassword(syscall.Stdin)
 	if err != nil {
-		log.Fatalf("Unable to read password: %s", err)
+		slog.Error("Unable to read password", "error", err)
+		os.Exit(1)
 	}
 	bytePassword, err = bcrypt.GenerateFromPassword(bytePassword, 7)
 	if err != nil {
-		log.Fatalf("Unable to generate password: %s", err)
+		slog.Error("Unable to generate password", "error", err)
+		os.Exit(1)
 	}
 	fmt.Println()
 	fmt.Printf("%s\n", bytePassword)

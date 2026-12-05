@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/distribution/distribution/v3/registry/auth/token"
 	"github.com/docker/libtrust"
-	log "github.com/sirupsen/logrus"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -83,7 +83,7 @@ func (r *Request) getApprovedScope(publicPrefixes []string) error {
 	if len(r.RequestedScope) > 0 {
 		r.ApprovedScope = authorise(publicPrefixes, r)
 	} else if !r.validCredentials {
-		log.Infof("authenticate failed: %s", r.User)
+		slog.Warn("Authentication failed", "user", r.User)
 		return fmt.Errorf("authentication failed")
 	}
 	return nil
@@ -92,7 +92,7 @@ func (r *Request) getApprovedScope(publicPrefixes []string) error {
 func (r *Request) getResponseToken(publicKey libtrust.PublicKey, privateKey libtrust.PrivateKey, issuer string) (string, error) {
 	responseToken, err := CreateToken(publicKey, privateKey, issuer, r)
 	if err != nil {
-		log.Errorf("Unable to create token: %s", err)
+		slog.Error("Unable to create token", "error", err)
 		return "", err
 	}
 	return responseToken, nil
@@ -101,7 +101,7 @@ func (r *Request) getResponseToken(publicKey libtrust.PublicKey, privateKey libt
 func (r *Request) getToken(publicKey libtrust.PublicKey, privateKey libtrust.PrivateKey, issuer string) ([]byte, error) {
 	responseToken, err := r.getResponseToken(publicKey, privateKey, issuer)
 	if err != nil {
-		log.Errorf("Unable to create token: %s", err)
+		slog.Error("Unable to create token", "error", err)
 		return nil, err
 	}
 	//Bodge access_token and token to support old clients, but not sure if I care
@@ -116,11 +116,9 @@ func parseRequest(users map[string]string, request *http.Request) *Request {
 	scopeString := parseRequestScope(request)
 	authRequest.RequestedScope = parseScope(scopeString)
 	authRequest.validCredentials = authenticate(users, authRequest)
-	log.Debugf("Auth request - User: %s, Service: %s, RawScope: %s, ValidCreds: %v",
-		authRequest.User, authRequest.Service, scopeString, authRequest.validCredentials)
+	slog.Debug("Auth request", "user", authRequest.User, "service", authRequest.Service, "rawScope", scopeString, "validCreds", authRequest.validCredentials)
 	for _, scope := range authRequest.RequestedScope {
-		log.Debugf("Requested scope - Type: %s, Name: %s, Class: %s, Actions: %v",
-			scope.Type, scope.Name, scope.Class, scope.Actions)
+		slog.Debug("Requested scope", "type", scope.Type, "name", scope.Name, "class", scope.Class, "actions", scope.Actions)
 	}
 	return authRequest
 }
@@ -214,20 +212,19 @@ func sanitiseScope(scope *token.ResourceActions, isPublic bool, validCredentials
 		Actions: scope.Actions,
 	}
 	if validCredentials {
-		log.Debugf("Scope approved (valid creds) - Type: %s, Name: %s, Class: %s, Actions: %v",
-			newScope.Type, newScope.Name, newScope.Class, newScope.Actions)
+		slog.Debug("Scope approved (valid creds)", "type", newScope.Type, "name", newScope.Name, "class", newScope.Class, "actions", newScope.Actions)
 		return newScope
 	}
 	if !isPublic {
-		log.Debugf("Scope rejected (not public, no valid creds) - Type: %s, Name: %s", scope.Type, scope.Name)
+		slog.Debug("Scope rejected (not public, no valid creds)", "type", scope.Type, "name", scope.Name)
 		return nil
 	}
 	if len(scope.Actions) > 1 || scope.Actions[0] != "pull" {
 		newScope.Actions = []string{"pull"}
-		log.Debugf("Scope restricted to pull (public, no creds) - Type: %s, Name: %s", scope.Type, scope.Name)
+		slog.Debug("Scope restricted to pull (public, no creds)", "type", scope.Type, "name", scope.Name)
 		return newScope
 	}
-	log.Debugf("Scope approved (public pull) - Type: %s, Name: %s", scope.Type, scope.Name)
+	slog.Debug("Scope approved (public pull)", "type", scope.Type, "name", scope.Name)
 	return newScope
 }
 
@@ -235,7 +232,7 @@ func authorise(publicPrefixes []string, request *Request) []*token.ResourceActio
 	approvedScopes := make([]*token.ResourceActions, 0)
 	for _, scopeItem := range request.RequestedScope {
 		if scope := sanitiseScope(scopeItem, IsScopePublic(publicPrefixes, scopeItem), request.validCredentials); scope != nil {
-			log.Debugf("Approving scope: %s", scope)
+			slog.Debug("Approving scope", "scope", scope)
 			approvedScopes = append(approvedScopes, scope)
 		}
 	}
