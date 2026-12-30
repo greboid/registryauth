@@ -6,7 +6,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -gcflags=./dontoptimizeme=-N -ld
     find /app -exec touch --date=@0 {} \;
 RUN mkdir /data
 
-FROM ghcr.io/greboid/dockerbase/nonroot:1.20261204.0
+FROM ghcr.io/greboid/dockerbase/nonroot:1.20261230.0
 
 COPY --from=builder --chown=65532:65532 /data /data
 
